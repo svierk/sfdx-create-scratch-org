@@ -77,6 +77,15 @@ inputs:
       15-character ID of the org whose shape the new scratch org will be based on.
       Overrides the value of the "sourceOrg" option in the definition file, if set.
     required: false
+  signup-connected-app:
+    description: >
+      Connected app that the signup configures in the new scratch org, and that the CLI then logs in with.
+      Set it to "PlatformCLI" when the Dev Hub is logged in through an external client app (JWT): the signup
+      can't replicate an external client app into the new org, and the org is created but can't be logged in to
+      ("External client app is not installed in this org"). Leave empty to use the app of the Dev Hub login.
+      Sets SF_SCRATCH_SIGNUP_CONNECTED_APP and SF_SCRATCH_SIGNUP_CALLBACK_URL, the Salesforce CLI's workaround
+      since v2.147.7, which turns into a no-op once Salesforce lifts the limitation.
+    required: false
   generate-password:
     description: >
       Generate a password for the scratch org admin user after the org is created.
@@ -122,9 +131,18 @@ runs:
         RELEASE: ${{ inputs.release }}
         ADMIN_EMAIL: ${{ inputs.admin-email }}
         SOURCE_ORG: ${{ inputs.source-org }}
+        SIGNUP_CONNECTED_APP: ${{ inputs.signup-connected-app }}
         STEP_SUMMARY: ${{ inputs.step-summary }}
       run: |
         set -euo pipefail
+
+        # The CLI's switch for a Dev Hub logged in through an external client app:
+        # the new org gets this connected app instead, with the CLI's own callback URL.
+        if [[ -n "$SIGNUP_CONNECTED_APP" ]]; then
+          export SF_SCRATCH_SIGNUP_CONNECTED_APP="$SIGNUP_CONNECTED_APP"
+          export SF_SCRATCH_SIGNUP_CALLBACK_URL="${SF_SCRATCH_SIGNUP_CALLBACK_URL:-http://localhost:1717/OauthRedirect}"
+          echo "ℹ️ Signup uses the connected app $SIGNUP_CONNECTED_APP"
+        fi
 
         args=()
 
@@ -200,6 +218,10 @@ runs:
           if [[ -n "$message" ]]; then
             echo "::error::Failed to create the scratch org${name:+ ($name)}: $message"
             echo "$result" | jq -r '.actions[]? | "  - \(.)"' 2>/dev/null || true
+            # The org exists by now and counts against the Dev Hub's limit until it expires.
+            if [[ -z "$SIGNUP_CONNECTED_APP" ]] && grep -q -e 'External client app is not installed' -e 'C-1016' <<< "$result"; then
+              echo "::error::The Dev Hub is logged in through an external client app, which the signup can't replicate into a scratch org. Set the input signup-connected-app to PlatformCLI."
+            fi
           else
             echo "$result"
             echo "::error::Failed to create the scratch org (exit code $exit_code)."

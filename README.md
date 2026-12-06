@@ -104,6 +104,7 @@ Of course, the create scratch org action can be used flexibly and the respective
 | `release`         | no       |         | Release of the scratch org relative to the Dev Hub release.                                    |
 | `admin-email`     | no       |         | Email address applied to the org's admin user.                                                |
 | `source-org`      | no       |         | 15-character ID of the org whose shape the new scratch org is based on.                        |
+| `signup-connected-app` | no  |         | Connected app the signup configures in the new org. Set it to `PlatformCLI` when the Dev Hub is logged in through an external client app - see [below](#dev-hub-logged-in-through-an-external-client-app). |
 | `generate-password` | no     | `false` | Generate a password for the scratch org admin user. The password is masked in the job log, but exposed in clear text via the job summary and the `password` output - anyone with access to the workflow run can read the summary. |
 | `step-summary`    | no       | `true`  | Write a result section to the GitHub Actions [job summary](https://docs.github.com/en/actions/using-workflows/workflow-commands-for-github-actions#adding-a-job-summary). Set to `false` to avoid collisions with a custom workflow summary. |
 
@@ -139,6 +140,29 @@ The action exposes the details of the newly created scratch org so that follow-u
 ```
 
 Pairing the `username` output with [SFDX Delete Scratch Org](https://github.com/svierk/sfdx-delete-scratch-org) and `if: always()` is the recommended cleanup pattern for CI runs: the org is released again even if a previous step failed, and no step has to guess the generated username.
+
+## Dev Hub logged in through an external client app
+
+Since Spring '26, new orgs can only create external client apps, and a connected app migrated to one keeps its consumer key. A Dev Hub logged in with JWT through an external client app creates the scratch org, but the CLI then can't log in to it - the signup can't replicate an external client app into the new org:
+
+```text
+Failed to create the scratch org (JwtAuthError): Error authenticating with JWT.
+External client app is not installed in this org
+```
+
+The org counts against the Dev Hub's limit of active scratch orgs until it expires. Set `signup-connected-app` to `PlatformCLI`, and the signup uses the Salesforce CLI's own connected app instead:
+
+```yaml
+- name: Create Scratch Org
+  id: scratch
+  uses: svierk/sfdx-create-scratch-org@v1.4.0
+  with:
+    target-dev-hub: devhub
+    definition-file: config/project-scratch-def.json
+    signup-connected-app: PlatformCLI
+```
+
+The input sets `SF_SCRATCH_SIGNUP_CONNECTED_APP` and `SF_SCRATCH_SIGNUP_CALLBACK_URL` (`http://localhost:1717/OauthRedirect` unless already set), the [workaround of the Salesforce CLI](https://github.com/forcedotcom/cli/issues/3515) since v2.147.7. The Dev Hub login stays as it is. Once Salesforce lifts the limitation, the variables do nothing and the input can go.
 
 ## References
 
