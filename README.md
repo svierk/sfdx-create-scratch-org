@@ -24,13 +24,13 @@ jobs:
           persist-credentials: false # the GITHUB_TOKEN is not needed after the checkout - don't leave it in .git/config
 
       - name: Select Node Version
-        uses: svierk/get-node-version@v1.5.1
+        uses: svierk/get-node-version@v1.6.0
 
       - name: Install SF CLI
-        uses: svierk/sfdx-cli-setup@v1.1.3
+        uses: svierk/sfdx-cli-setup@v1.2.0
 
       - name: Authorize DevHub
-        uses: svierk/sfdx-login@v1.4.2
+        uses: svierk/sfdx-login@v1.4.3
         with:
           client-id: ${{ secrets.SFDX_CONSUMER_KEY }}
           jwt-secret-key: ${{ secrets.SFDX_JWT_SECRET_KEY }}
@@ -41,7 +41,7 @@ jobs:
 
       - name: Create Scratch Org
         id: scratch
-        uses: svierk/sfdx-create-scratch-org@v1.3.4
+        uses: svierk/sfdx-create-scratch-org@v1.4.0
         with:
           alias: scratch-${{ github.run_id }}
           name: ${{ inputs.name }}
@@ -56,7 +56,7 @@ jobs:
 
       - name: Package Installation
         if: ${{ inputs.install-packages }}
-        uses: svierk/sfdx-package-installation@v1.2.1
+        uses: svierk/sfdx-package-installation@v1.4.0
         with:
           packages: ${{ inputs.packages }}
           wait: 30
@@ -121,7 +121,7 @@ The action exposes the details of the newly created scratch org so that follow-u
 ```yaml
 - name: Create Scratch Org
   id: scratch
-  uses: svierk/sfdx-create-scratch-org@v1.3.4
+  uses: svierk/sfdx-create-scratch-org@v1.4.0
   with:
     target-dev-hub: devhub
     definition-file: config/project-scratch-def.json
@@ -134,7 +134,7 @@ The action exposes the details of the newly created scratch org so that follow-u
 
 - name: Delete Scratch Org
   if: always() # release the org even when the deployment above failed
-  uses: svierk/sfdx-delete-scratch-org@v1.1.2
+  uses: svierk/sfdx-delete-scratch-org@v1.1.3
   with:
     target-org: ${{ steps.scratch.outputs.username }}
 ```
